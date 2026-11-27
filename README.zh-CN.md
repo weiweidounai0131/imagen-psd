@@ -9,7 +9,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
 [![PhotoCraft MCP](https://img.shields.io/badge/核心引擎-PhotoCraft%20本地%20MCP-f97316?style=flat-square)](https://github.com/storytold/photocraft)
-[![Platform](https://img.shields.io/badge/支持平台-macOS%20%7C%20Windows-0ea5e9?style=flat-square)](#不同系统安装清单与环境自动检测)
+[![Platform](https://img.shields.io/badge/支持平台-macOS%20(已实测)%20%7C%20Windows%20(待测)-0ea5e9?style=flat-square)](#平台支持与环境自动检测)
 [![Python](https://img.shields.io/badge/Python-3.9%2B-3776ab?style=flat-square)](#快速开始)
 
 <br />
@@ -71,38 +71,42 @@
 ## 🏗️ 端到端工作流架构
 
 <p align="center">
-  <img src="docs/images/workflow-architecture.png" alt="Imagen PSD 五阶段端到端工作流架构图" width="100%" />
+  <img src="docs/images/workflow-architecture-zh.png" alt="Imagen PSD 五阶段端到端工作流架构图（中文版）" width="100%" />
 </p>
 
 1. **跨平台环境自动检测（`photocraft_setup.py`）**：自动识别操作系统、CPU 架构、Python/Pillow 依赖、PhotoCraft 桌面程序与同版本 CLI，确认桥接参数兼容后再启动。
 2. **整图逐区扫描与拆层规划**：重点排查四角、边缘与遮挡区域；区分可留背景的细碎装饰与必须独立拆分的底板、形状、图标和文字；原字体不确定时先出候选字形对比图。
-3. **多素材稀疏合图与像素级拆图（`split_sheet.py`）**：将适配的前景元素合并生成在稀疏透明素材图上以减少生图次数，再通过人工审阅后的精确包围盒切分，完整保留细线、阴影与半透明边缘。
+3. **多素材稀疏合图与像素级拆图（`split_sheet.py`）**：将适配的前景元素合并生成在稀疏透明素材图上以减少生图次数，再通过人工审阅后的精确包围盒切分，完整保留细线、阴影与半透明边缘。*（提示：拆解与素材生成环节目前仅实测 **Codex 内置生图**，其他生图模型待测试。）*
 4. **PhotoCraft 本地 MCP 逐层组装**：在 `127.0.0.1` 启动独立受控可见窗口，按“背景 → 底板/形状 → 主体/图标 → 原生文字”顺序逐层落位，每层停顿观察并采用 `focus: false` 避免反复抢占前台焦点。
 5. **重开验收与如实交付**：保存 `.psd` 与 `.pcraft`，重开检查图层名称/顺序/坐标，并在验证副本中实际改字保存重开；如实汇报保真度、字体近似与未测边界。
 
 ---
 
-## 💻 不同系统安装清单与环境自动检测
+## 💻 平台支持与环境自动检测
 
-由于本项目最初是基于作者自己的 **macOS（Apple Silicon）与本地 PhotoCraft 环境** 开发的，为了避免换一台电脑或跨系统后因为缺少依赖、路径不同、版本不匹配而跑不起来，后续专门开发了**跨平台环境检测与启动脚本**（`skills/imagen-psd/scripts/photocraft_setup.py`）：
+> **当前适用范围提示：**
+> - **操作系统**：该项目目前仅在 **macOS（Apple Silicon）** 环境下完成实机验证；Windows 路径发现与权限隔离逻辑已完成单元测试，真机端到端体验尚待实测。
+> - **生图模型**：图像拆解过程中的背景补全与前景合图生成，目前**仅实测过 Codex 生图**，其他生图模型与接口尚待测试。
 
-- **自动检测缺失项**：自动扫描操作系统、芯片架构、Python 版本、`Pillow` 拆图依赖、PhotoCraft 桌面客户端及同版本 `photocraft-cli` 与桥接参数；
-- **自动安装 / 精准引导**：缺少 `Pillow` 等 Python 依赖时，带上 `--install-deps` 即可自动调用 `pip` 安装补齐；缺少 PhotoCraft 程序或版本不一致时，自动给出当前系统与架构对应的官方下载链接与安装步骤，确认安装后即可一键拉起受控窗口并验证 `MCP initialize + ui_inspect`。
+为降低不同设备与系统下的配置门槛，项目内置了跨平台环境检测与启动脚本（`skills/imagen-psd/scripts/photocraft_setup.py`）：
+
+- **自动检测缺失项**：扫描操作系统、芯片架构、Python 版本、`Pillow` 拆图依赖、PhotoCraft 桌面客户端及同版本 `photocraft-cli` 与桥接参数；
+- **自动安装 / 精准引导**：缺少 `Pillow` 等 Python 依赖时，执行 `check --install-deps` 即可自动调用 `pip` 安装补齐；缺少 PhotoCraft 程序或版本不一致时，自动返回当前系统与架构对应的官方下载链接与安装步骤，就绪后一键拉起受控窗口并验证 `MCP initialize + ui_inspect`。
 
 ### 不同系统需要安装什么？
 
-| 组件 | macOS（Apple Silicon / Intel） | Windows（x64 / ARM64） | 环境检测脚本处理方式 |
+| 组件 | macOS（Apple Silicon / Intel · 已实测） | Windows（x64 / ARM64 · 待真机实测） | 环境检测脚本处理方式 |
 | :--- | :--- | :--- | :--- |
 | **Python 3.9+** | `brew install python` 或从 [python.org](https://www.python.org/downloads/) 安装 | `winget install Python.Python.3.12` 或从 [python.org](https://www.python.org/downloads/) 安装 | ✅ 自动检测版本，低于 3.9 时明确提示升级 |
 | **Pillow (`PIL`)** | `split_sheet.py` 透明素材拆图必需 | `split_sheet.py` 透明素材拆图必需 | ✅ 自动检测，执行 `check --install-deps` **自动安装** |
 | **PhotoCraft 客户端 + CLI** | 从 [PhotoCraft 官方发布页](https://github.com/storytold/photocraft/releases/latest) 安装对应架构应用（默认 `/Applications/PhotoCraft.app`）及同版本 CLI | 从 [PhotoCraft 官方发布页](https://github.com/storytold/photocraft/releases/latest) 安装对应架构安装版/便携版及同版本 `photocraft-cli.exe` | ✅ 自动搜索默认路径/环境变量/用户配置，校验双端版本一致与桥接参数；缺失时输出官方安装指引 |
-| **AI 宿主客户端** | 支持本地 Skills 与 stdio MCP 的客户端（如 Codex）及可用生图工具 | 同 macOS | ✅ 启动后输出可直接接入宿主的 stdio `command` 与 `args` |
+| **AI 客户端与生图能力** | 支持本地 Skills 与 stdio MCP 的客户端（当前**仅实测 Codex 生图**，其他生图模型待测） | 同 macOS | ✅ 启动后输出可直接接入宿主的 stdio `command` 与 `args` |
 | **可选源码桥接补丁** | 仅在需要自编译 `v0.23.1` 受控 `doc_place` 增强版时需要 Rust (`cargo`) | 实验性（尚未在真机验证构建） | 可选：官方原版可直接配合可见窗口复制粘贴方案使用 |
 
 ### Skill 目录结构与环境检测输出示意
 
 <p align="center">
-  <img src="docs/images/env-check-demo.png" alt="Skill 目录结构与跨平台环境检测终端输出示意" width="100%" />
+  <img src="docs/images/env-check-demo-zh.png" alt="Skill 目录结构与跨平台环境检测终端输出示意（中文版）" width="100%" />
 </p>
 
 > **安全边界说明**：脚本通过 `--install-deps` 可自动补齐 Python 依赖（`Pillow`），但**不会**从未知渠道静默下载可执行程序，**不会**绕过系统签名校验，也**不会**擅自改写用户的全局 MCP 配置。
@@ -218,6 +222,8 @@ py -3 -m unittest discover -s tests -v
 | 场景 | 验证状态 | 说明 |
 | :--- | :---: | :--- |
 | **macOS Apple Silicon + PhotoCraft 0.23.1** | ✅ 已实机验证 | 官方版与独立修复版均实测受控窗口启动、MCP 初始化与 `ui_inspect`；修复版实测逐层重建、`.psd` 保存重开与验证副本改字。 |
+| **Codex 生图** | ✅ 已实测 | 拆解过程中的背景补全与前景稀疏合图生成均已通过 Codex 生图实测。 |
+| **其他生图模型** | ⏳ 待测试 | 其他第三方生图模型或接口尚未实测，透明底与保真效果有待验证。 |
 | **Windows（x64 / ARM64）** | 🧪 模拟测试通过 | 路径发现、`--new-instance` 与 `icacls` 权限分支已通过单元测试；**尚未在真实 Windows 设备完成全流程实机验收**，欢迎提交 Issue 反馈。 |
 | **Adobe Photoshop 往返验证** | ⚠️ 暂未全量实测 | PSD 已在 PhotoCraft 中重开并验证改字；未在 Photoshop 中逐项实测，不声称 Photoshop 往返 100% 无损。 |
 | **文字与底条联动** | ℹ️ 各自独立可编辑 | 文字层与圆角底板/数据条分别可调，不默认自动随文字伸缩联动。 |

@@ -9,7 +9,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
 [![PhotoCraft MCP](https://img.shields.io/badge/Engine-PhotoCraft%20Local%20MCP-f97316?style=flat-square)](https://github.com/storytold/photocraft)
-[![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows-0ea5e9?style=flat-square)](#cross-platform-requirements--auto-environment-check)
+[![Platform](https://img.shields.io/badge/Platform-macOS%20(Verified)%20%7C%20Windows%20(WIP)-0ea5e9?style=flat-square)](#platform-support--auto-environment-check)
 [![Python](https://img.shields.io/badge/Python-3.9%2B-3776ab?style=flat-square)](#quick-start)
 
 <br />
@@ -71,35 +71,39 @@ Both real-world infographics below (`1672 × 941 px`) were reconstructed layer-b
 ## 🏗️ End-to-End Architecture
 
 <p align="center">
-  <img src="docs/images/workflow-architecture.png" alt="Imagen PSD Workflow Architecture" width="100%" />
+  <img src="docs/images/workflow-architecture-en.png" alt="Imagen PSD Workflow Architecture (English)" width="100%" />
 </p>
 
 1. **Cross-Platform Env Check (`photocraft_setup.py`)** — Detects OS, CPU architecture, Python/Pillow dependencies, PhotoCraft desktop app + matching CLI version, and bridge flags before touching any canvas.
 2. **Full-Canvas Scene & Layer Planning** — Scans edges, corners, and occlusions; separates pure background decorations from editable cards, shapes, icons, and native text; offers font candidate comparison sheets when the original font is uncertain.
-3. **Sparse Asset Sheet Generation & Alpha Splitting (`split_sheet.py`)** — Packs compatible foreground elements onto sparse transparent sheets to reduce generation calls, then crops each element via verified explicit bounding boxes without chopping fine strokes or shadows.
+3. **Sparse Asset Sheet Generation & Alpha Splitting (`split_sheet.py`)** — Packs compatible foreground elements onto sparse transparent sheets to reduce generation calls, then crops each element via verified explicit bounding boxes without chopping fine strokes or shadows. *(Note: image generation during decomposition has only been tested with **Codex image generation** so far; other image models remain untested.)*
 4. **Visible Layer-by-Layer Assembly via Local MCP** — Launches an isolated controlled PhotoCraft window bound to `127.0.0.1` with a private token and scoped directories, building layers bottom-up with non-intrusive `focus: false` visual inspection.
 5. **Reopen & Edit-Text Verification** — Saves `.psd` and `.pcraft`, reopens to verify layer hierarchy and alignment, and tests live text editing + save + reopen on a copy before reporting honest fidelity notes.
 
 ---
 
-## 💻 Cross-Platform Requirements & Auto Environment Check
+## 💻 Platform Support & Auto Environment Check
 
-Because this project was originally built on the author's own **macOS (Apple Silicon) + PhotoCraft** setup, a dedicated **cross-platform environment detector & bootstrapper** (`skills/imagen-psd/scripts/photocraft_setup.py`) was added so the Skill can automatically inspect your machine, install missing Python dependencies, and guide platform-specific software setup.
+> **Current Compatibility Notice:**
+> - **Operating System:** Currently verified on **macOS (Apple Silicon)** only. Windows detection and permission handling are implemented and unit-tested, but real-device Windows validation is still pending.
+> - **Image Generation Model:** Foreground/background decomposition and asset sheet generation have currently been tested **only with Codex built-in image generation**. Other image generation models/APIs are untested and may behave differently.
+
+To simplify onboarding across machines, the Skill bundles a cross-platform environment check & bootstrap script (`skills/imagen-psd/scripts/photocraft_setup.py`) that detects missing dependencies, auto-installs Python packages (`Pillow`) when `--install-deps` is passed, and guides platform-specific PhotoCraft installation.
 
 ### What You Need by OS
 
-| Component | macOS (Apple Silicon / Intel) | Windows (x64 / ARM64) | Handled by Auto-Check? |
+| Component | macOS (Apple Silicon / Intel) | Windows (x64 / ARM64 · Experimental) | Handled by Auto-Check? |
 | :--- | :--- | :--- | :--- |
 | **Python 3.9+** | `brew install python` or [python.org](https://www.python.org/downloads/) | `winget install Python.Python.3.12` or [python.org](https://www.python.org/downloads/) | ✅ Detects version & reports if `< 3.9` |
 | **Pillow (`PIL`)** | Required by `split_sheet.py` for alpha asset splitting | Required by `split_sheet.py` for alpha asset splitting | ✅ Auto-detected & **auto-installed** via `check --install-deps` |
 | **PhotoCraft App + CLI** | Download matching arch from [PhotoCraft Releases](https://github.com/storytold/photocraft/releases/latest) (`/Applications/PhotoCraft.app`) | Download matching arch installer/portable + matching `photocraft-cli.exe` from [PhotoCraft Releases](https://github.com/storytold/photocraft/releases/latest) | ✅ Auto-discovers app & CLI, verifies matching version & bridge flags, guides install if missing |
-| **AI Host Client** | Skill- & stdio MCP-capable host (e.g., Codex CLI / compatible agents) with image generation tool | Same as macOS | ✅ Outputs ready-to-wire stdio MCP `command` & `args` |
+| **AI Host & Image Gen** | Skill- & stdio MCP-capable host (tested with **Codex built-in image generation**; other image models pending testing) | Same as macOS | ✅ Outputs ready-to-wire stdio MCP `command` & `args` |
 | **Optional Bridge Patch** | Rust toolchain (`cargo`) only if self-building `v0.23.1` with scoped `doc_place` | Experimental (not hardware-verified yet) | Optional — official app works with visible copy/paste fallback |
 
 ### Skill Layout & Sample Auto-Check Output
 
 <p align="center">
-  <img src="docs/images/env-check-demo.png" alt="Skill structure and cross-platform setup check output" width="100%" />
+  <img src="docs/images/env-check-demo-en.png" alt="Skill structure and cross-platform setup check output (English)" width="100%" />
 </p>
 
 > **Safety Boundary:** `photocraft_setup.py` can auto-install missing Python packages (`Pillow`) when invoked with `--install-deps`, and will detect & guide installation for PhotoCraft desktop binaries from official releases. It **never** downloads untrusted executables silently, **never** bypasses OS code-signing, and **never** overwrites your global MCP config without confirmation.
@@ -217,6 +221,8 @@ We clearly distinguish what has been verified on real hardware from what has onl
 | Environment / Scenario | Status | Notes |
 | :--- | :---: | :--- |
 | **macOS Apple Silicon + PhotoCraft 0.23.1** | ✅ Verified | Controlled window launch, MCP handshake, `ui_inspect`, bottom-up layer rebuild, `.psd` save/reopen, and text edit round-trip verified on real cases. |
+| **Codex Image Generation** | ✅ Verified | Asset sheet and clean background generation have been verified with Codex built-in image generation. |
+| **Other Image Generation Models** | ⏳ Pending Testing | Third-party or alternative image generation models/APIs have not been tested yet. |
 | **Windows (x64 / ARM64)** | 🧪 Simulated Only | Path discovery, `--new-instance`, and `icacls` user-only ACL logic pass unit tests; **real Windows end-to-end verification is still needed** before claiming full Windows parity. |
 | **Adobe Photoshop Round-Trip** | ⚠️ Not Tested | PSDs reopen cleanly in PhotoCraft; full visual/font parity inside Adobe Photoshop has not been exhaustively tested. |
 | **Auto-Linked Text & Badges** | ℹ️ Independent | Text layers and backing shapes/pills are independently editable unless explicitly verified as auto-linked by the host editor. |
