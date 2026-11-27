@@ -1,0 +1,105 @@
+diff --git a/crates/automation/src/server.rs b/crates/automation/src/server.rs
+index 0795e1f..a7287ef 100644
+--- a/crates/automation/src/server.rs
++++ b/crates/automation/src/server.rs
+@@ -761,7 +761,6 @@ impl PhotocraftMcp {
+     )]
+     async fn doc_place(&self, Parameters(p): Parameters<PlaceParams>) -> Result<CallToolResult, McpError> {
+         let opts = place_options(&p);
+-        // Bridge mode runs the app on this machine, which reads the path itself like any command.
+         let mut bridge_params = opts.clone();
+         if let Some(o) = bridge_params.as_object_mut() {
+             o.insert("path".into(), Value::String(p.path.clone()));
+@@ -770,7 +769,11 @@ impl PhotocraftMcp {
+         if let Some(r) = self.headless_op(move |h| h.place(index, &path, &opts)).await {
+             return to_result(r);
+         }
+-        self.run_command("file.placeEmbedded".into(), bridge_params, true).await
++        if index.is_some() {
++            return Ok(fail("`index` is only supported in headless mode; in bridge mode select the document in the app first"));
++        }
++        let Some(b) = self.bridge_client() else { return Ok(no_backend()) };
++        to_result(b.call("app.place", bridge_params).await)
+     }
+ 
+     #[tool(
+diff --git a/crates/ui-egui/src/control.rs b/crates/ui-egui/src/control.rs
+index a86f3de..7c4e012 100644
+--- a/crates/ui-egui/src/control.rs
++++ b/crates/ui-egui/src/control.rs
+@@ -185,6 +185,7 @@ mod tests;
+ 
+ pub(super) const METHODS: &[&str] = &[
+     "app.open",
++    "app.place",
+     "app.quit",
+     "app.save",
+     "engine.commands",
+diff --git a/crates/ui-egui/src/control/dispatch.rs b/crates/ui-egui/src/control/dispatch.rs
+index d4e90ff..933f554 100644
+--- a/crates/ui-egui/src/control/dispatch.rs
++++ b/crates/ui-egui/src/control/dispatch.rs
+@@ -1586,6 +1586,27 @@ fn app_methods(app: &mut PhotocraftApp, ctx: &egui::Context, req: &ControlReques
+             },
+             None => err("missing `path`"),
+         },
++        "app.place" => {
++            let Some(path) = str_param(p, "path") else { return Some(err("missing `path`")) };
++            if p.get("index").is_some_and(|v| !v.is_null()) {
++                return Some(err("`index` is not supported in bridge mode; select the document first"));
++            }
++            if p.get("approveHighMemory").is_some_and(|v| !v.is_boolean()) {
++                return Some(err("expected boolean for `approveHighMemory`"));
++            }
++            let opened = match app.services.automation_read.as_mut() {
++                Some(read) => read(path),
++                None => Err("automation read authority is not configured".into()),
++            };
++            match opened {
++                Err(e) => err(e),
++                Ok(crate::AutomationReadResult { name, bytes, .. }) => {
++                    let mut opts = p.clone();
++                    if let Some(o) = opts.as_object_mut() { o.remove("path"); o.remove("index"); }
++                    run_waiting(app, true, move |app| app.place_bytes_with(&name, bytes, None, &opts))
++                }
++            }
++        },
+         "app.save" => match crate::FormatChoices::from_params(p, "app.save") {
+             Ok(choices) => {
+                 let path = str_param(p, "path").map(str::to_string);
+diff --git a/crates/ui-egui/src/control/tests.rs b/crates/ui-egui/src/control/tests.rs
+index e6191dc..0c42d7b 100644
+--- a/crates/ui-egui/src/control/tests.rs
++++ b/crates/ui-egui/src/control/tests.rs
+@@ -1,5 +1,18 @@
+ use super::*;
+ 
++#[test]
++fn automation_place_requires_authority_and_rejects_ambiguous_index() {
++    let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
++    app.run("file.new", json!({"width": 8, "height": 8})).unwrap();
++    let ctx = egui::Context::default();
++    let no_root = call(&mut app, &ctx, "app.place", json!({"path": "in.png"}));
++    assert!(no_root.to_string().contains("automation read authority is not configured"), "{no_root}");
++    let index = call(&mut app, &ctx, "app.place", json!({"path": "in.png", "index": 0}));
++    assert!(index.to_string().contains("index"), "{index}");
++    let approval = call(&mut app, &ctx, "app.place", json!({"path": "in.png", "approveHighMemory": "yes"}));
++    assert!(approval.to_string().contains("boolean"), "{approval}");
++}
++
+ fn call(app: &mut PhotocraftApp, ctx: &egui::Context, method: &str, params: Value) -> Value {
+     let (req, _rx) = ControlRequest::new(method, params);
+     match handle(app, ctx, &req) {
+diff --git a/crates/ui-egui/src/file_open.rs b/crates/ui-egui/src/file_open.rs
+index a4f89c4..c006cc5 100644
+--- a/crates/ui-egui/src/file_open.rs
++++ b/crates/ui-egui/src/file_open.rs
+@@ -589,7 +589,7 @@ impl PhotocraftApp {
+ 
+     /// [`PhotocraftApp::place_bytes`] with the command's `params` (a frame to fill): a job where
+     /// places run in the background, else synchronously.
+-    fn place_bytes_with(&mut self, name: &str, bytes: Vec<u8>, linked: Option<String>, params: &serde_json::Value) -> Result<serde_json::Value, String> {
++    pub(crate) fn place_bytes_with(&mut self, name: &str, bytes: Vec<u8>, linked: Option<String>, params: &serde_json::Value) -> Result<serde_json::Value, String> {
+         let r = if crate::jobs_ui::place_in_background(self) {
+             crate::jobs_ui::start_place_bytes(self, name, bytes, linked, params)
+         } else {

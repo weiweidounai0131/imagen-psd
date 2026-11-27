@@ -1,0 +1,4 @@
+interface:
+  display_name: "Imagen PSD (PhotoCraft 分层重建)"
+  short_description: "通过 PhotoCraft 本地 MCP 在可见窗口中将图片逐层重建为可编辑 PSD"
+  default_prompt: "请使用 imagen-psd 在 PhotoCraft 可见窗口中将这张图片逐层还原为可编辑分层 PSD，先运行环境检测，再评估装饰与前景拆分并通过多素材合图减少生成次数。"
